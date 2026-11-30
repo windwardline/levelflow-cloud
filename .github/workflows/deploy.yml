@@ -123,10 +123,13 @@ jobs:
       # Normally 15-30s. A slow apt mirror held pathfinder's copy of this step for
       # a whole job on 2026-11-23, so each attempt is capped and the next starts a
       # fresh download. scripts/retry-with-timeout-test.sh
+      # The cut-off attempt's sudo apt-get escapes timeout's process group and
+      # held the dpkg lock in pathfinder (2026-11-30), so it is ended before the
+      # repair. scripts/end-orphaned-apt-test.sh
       - name: Install browser test runtime
         run: >-
           bash scripts/retry-with-timeout.sh 3 180
-          --between "sudo dpkg --configure -a"
+          --between "bash scripts/end-orphaned-apt.sh --sudo -- sudo dpkg --configure -a"
           -- npx playwright install --with-deps chromium
 
       - name: Run checks
