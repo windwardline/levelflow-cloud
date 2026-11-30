@@ -35,7 +35,26 @@ done
 [[ "$grace" =~ ^[0-9]+$ ]] || usage
 [ $# -ge 1 ] || usage
 
-alive() { pgrep -f "$pattern" >/dev/null 2>&1; }
+# Matching processes as "pid args" lines. This script's own command line, and
+# every subshell it forks, carries the pattern when --pattern is given, and
+# Linux pgrep -f matched and killed it (pathfinder#154). So candidates come from
+# ps, any line naming this script is dropped, and the pattern reaches awk
+# through the environment, where awk's own argv cannot match it.
+targets() {
+  ps -A -o pid= -o args= 2>/dev/null | PAT="$pattern" awk -v self="end-orphaned-apt" '
+    index($0, self) == 0 {
+      pid = $1; args = $0; sub(/^[[:space:]]*[0-9]+[[:space:]]+/, "", args)
+      if (args ~ ENVIRON["PAT"]) print pid " " args
+    }'
+}
+alive() { [ -n "$(targets)" ]; }
+signal() { # TERM|KILL
+  local pids
+  pids=$(targets | awk '{print $1}')
+  [ -n "$pids" ] || return 0
+  # shellcheck disable=SC2086 # one word per pid, deliberately
+  ${priv[@]+"${priv[@]}"} kill -"$1" $pids 2>/dev/null || true
+}
 
 wait_gone() { # seconds
   local deadline=$((SECONDS + $1))
@@ -45,10 +64,10 @@ wait_gone() { # seconds
 
 if alive; then
   echo "ending processes left by the cut-off attempt:" >&2
-  pgrep -fl "$pattern" | sed 's/^/  /' >&2
-  ${priv[@]+"${priv[@]}"} pkill -TERM -f "$pattern"
+  targets | sed 's/^/  /' >&2
+  signal TERM
   if ! wait_gone "$grace"; then
-    ${priv[@]+"${priv[@]}"} pkill -KILL -f "$pattern"
+    signal KILL
     wait_gone 5 || { echo "a matched process survived KILL; not repairing" >&2; exit 1; }
   fi
 fi

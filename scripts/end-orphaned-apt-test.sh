@@ -68,9 +68,9 @@ run "$SUBJECT" touch "$TMP/repaired"; [ "$rc" = 64 ] && [ "$repaired" = no ] && 
 
 # Mutation: with the kill removed, the orphan must survive and the repair must
 # not run. A kill whose removal changes nothing was never what ended it.
-mutant="$TMP/mutant.sh"
-sed '/pkill -TERM/d; /pkill -KILL/d' "$SUBJECT" > "$mutant"
-if grep -q 'pkill' "$mutant"; then
+mutant="$TMP/end-orphaned-apt-mutant.sh"
+sed '/^    signal KILL$/d; /^  signal TERM$/d' "$SUBJECT" > "$mutant"
+if grep -qE '^ *signal (TERM|KILL)$' "$mutant"; then
   no "mutation did not land"
 else
   orphan && {
@@ -78,6 +78,19 @@ else
     [ "$rc" = 1 ] && [ "$repaired" = no ] && alive && ok || no "mutant: rc=$rc repaired=$repaired (want 1, no)"
   }
   pkill -KILL -f "$TAG" 2>/dev/null
+fi
+
+# Mutation: without the self-exclusion the script matches its own command line,
+# which carries the pattern, and kills itself (rc 143). Linux pgrep did exactly
+# this on pathfinder#154 while macOS hid it, so the guard is proven here.
+selfmut="$TMP/self/end-orphaned-apt.sh"
+mkdir -p "$TMP/self"
+sed 's/index(\$0, self) == 0 {/{/' "$SUBJECT" > "$selfmut"
+if grep -q 'index($0, self)' "$selfmut"; then
+  no "self-exclusion mutation did not land"
+else
+  run bash "$selfmut" --pattern "$TAG" --grace 1 -- touch "$TMP/repaired"
+  [ "$rc" != 0 ] && [ "$repaired" = no ] && ok || no "self-exclusion mutant: rc=$rc repaired=$repaired (want non-zero, no)"
 fi
 
 echo "end-orphaned-apt: $pass passed, $fail failed"
