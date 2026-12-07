@@ -196,7 +196,13 @@ jobs:
           # SUPABASE_DB_PASSWORD env fallback is unverifiable short of a
           # live production deploy, and a wrong guess severs the migrations
           # step mid-deploy.
-          npx supabase@2.122.1 link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --yes
+          #
+          # The first line proves the database route and may repeat. On
+          # 2026-12-07 link succeeded, the CLI then found no pooler and fell
+          # back to the IPv6-only direct host, which no GitHub runner reaches;
+          # a deploy 20 minutes earlier had passed. A dry run connects and
+          # applies nothing. The migration itself runs once.
+          bash scripts/retry-with-timeout.sh 3 120 --between "sleep 20" -- bash -ec 'npx supabase@2.122.1 link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --yes; npx supabase@2.122.1 db push --linked --password "$SUPABASE_DB_PASSWORD" --include-all --dry-run'
           npx supabase@2.122.1 db push --linked --password "$SUPABASE_DB_PASSWORD" --include-all --yes
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}

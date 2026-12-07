@@ -256,6 +256,12 @@ describe("security hardening", () => {
     assert.match(workflow, /timeout-minutes: 30/);
     assert.match(workflow, /retry-with-timeout\.sh 3 180\s+--between "bash scripts\/end-orphaned-apt\.sh --sudo -- sudo dpkg --configure -a"\s+-- npx playwright install --with-deps chromium/);
     assert.match(workflow, /retry-with-timeout\.sh 3 120 --between "sleep 15"\s+-- npx supabase@[0-9.]+ functions deploy/);
+    // The database route is retried; the migration is not. A dry run connects
+    // and applies nothing, so only it may repeat.
+    assert.match(workflow, /retry-with-timeout\.sh 3 120 --between "sleep 20" -- bash -ec '[^']*supabase@[0-9.]+ link [^']*db push --linked [^']*--dry-run[^']*'/);
+    const pushes = workflow.split("\n").filter((line) => !line.trim().startsWith("#") && line.includes(" db push "));
+    assert.equal(pushes.length, 2);
+    assert.equal(pushes.filter((line) => !line.includes("--dry-run") && !line.includes("retry-with-timeout")).length, 1);
     assert.match(workflow, /Verify production security headers/);
     assert.match(workflow, /content-security-policy/);
     assert.match(workflow, /x-frame-options/);
