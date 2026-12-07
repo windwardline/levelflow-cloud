@@ -46,9 +46,9 @@ check:bundle → the four shell harnesses, `scripts/vercel-ignore-build-test.sh`
 `scripts/deploy-e2e-scope-test.sh`, `scripts/retry-with-timeout-test.sh` and `scripts/end-orphaned-apt-test.sh`. It runs on pushes and pull
 requests against `main`, plus `workflow_dispatch`, in one 15-minute Node 24 job with
 npm caching. Its job id `build` is the required-check name, and a new commit cancels
-the run in flight. E2E runs only at deploy time in `deploy.yml`. Its browser install and its Supabase function deploy run
+the run in flight. E2E runs only at deploy time in `deploy.yml`. Its browser install, its database connection check and its Supabase function deploy run
 through `scripts/retry-with-timeout.sh`: three capped attempts each, inside a 30-minute job,
-because a slow apt mirror and a one-off Supabase 500 each failed a run with no fault here. Between browser attempts `scripts/end-orphaned-apt.sh` ends the cut-off `sudo apt-get`, which escapes `timeout`, before repairing dpkg. That workflow also
+because a slow apt mirror, a missing Supabase pooler and a one-off Supabase 500 each failed a run with no fault here. The migration itself runs once, after a dry run has connected. Between browser attempts `scripts/end-orphaned-apt.sh` ends the cut-off `sudo apt-get`, which escapes `timeout`, before repairing dpkg. That workflow also
 polls production security headers and refuses `unsafe-inline`; its E2E coverage block
 names every test that stood down and why, and refuses an unexplained stand-down or one
 above the ceiling in `tests/e2e/coverageReporter.ts`.
