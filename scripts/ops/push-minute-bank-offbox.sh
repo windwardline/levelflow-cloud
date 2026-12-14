@@ -81,10 +81,6 @@ esac
 command -v rclone >/dev/null || die "rclone is not installed (brew install rclone)"
 command -v zstd >/dev/null || die "zstd is not installed (brew install zstd)"
 
-STAMP="$(basename "$SNAPSHOT" | sed 's/.*-//')"
-[[ $STAMP =~ ^[0-9]{8}$ ]] || die "cannot read a YYYYMMDD stamp from $SNAPSHOT"
-KEY="$PREFIX/${STAMP:0:4}/${STAMP:4:2}/minute-bank-$STAMP.tar.zst"
-
 export RCLONE_CONFIG_R2_TYPE=s3
 export RCLONE_CONFIG_R2_PROVIDER=Cloudflare
 export RCLONE_CONFIG_R2_ENDPOINT="https://$ACCOUNT.r2.cloudflarestorage.com"
@@ -94,22 +90,50 @@ export RCLONE_CONFIG_R2_SECRET_ACCESS_KEY
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-ARCHIVE="$WORK/minute-bank-$STAMP.tar.zst"
 
-log "archiving $SNAPSHOT"
-tar -C "$(dirname "$SNAPSHOT")" -cf - "$(basename "$SNAPSHOT")" | zstd -q -19 -T0 -o "$ARCHIVE"
-BYTES="$(wc -c < "$ARCHIVE" | tr -d ' ')"
-LOCAL_MD5="$(md5 -q "$ARCHIVE")"
-log "archive $BYTES bytes, md5 $LOCAL_MD5"
+# Archive one snapshot, upload it, and verify the REMOTE copy. Called for the
+# snapshot this run placed, then for every older local snapshot that has none.
+push_one() {
+  local snap="$1" STAMP KEY ARCHIVE BYTES LOCAL_MD5 REMOTE_MD5
+  [[ -d $snap ]] || die "snapshot directory does not exist: $snap"
+  STAMP="$(basename "$snap" | sed 's/.*-//')"
+  [[ $STAMP =~ ^[0-9]{8}$ ]] || die "cannot read a YYYYMMDD stamp from $snap"
+  KEY="$PREFIX/${STAMP:0:4}/${STAMP:4:2}/minute-bank-$STAMP.tar.zst"
+  ARCHIVE="$WORK/minute-bank-$STAMP.tar.zst"
 
-log "uploading to R2:$BUCKET/$KEY"
-rclone copyto "$ARCHIVE" "R2:$BUCKET/$KEY" --s3-no-check-bucket 2>&1 | grep -v "Config file" || true
+  log "archiving $snap"
+  tar -C "$(dirname "$snap")" -cf - "$(basename "$snap")" | zstd -q -19 -T0 -o "$ARCHIVE"
+  BYTES="$(wc -c < "$ARCHIVE" | tr -d ' ')"
+  LOCAL_MD5="$(md5 -q "$ARCHIVE")"
+  log "archive $BYTES bytes, md5 $LOCAL_MD5"
 
-# The verification that matters: ask the REMOTE what it holds, and compare.
-REMOTE_MD5="$(rclone hashsum md5 "R2:$BUCKET/$KEY" 2>/dev/null | awk 'NR==1{print $1}')"
-[[ -n $REMOTE_MD5 ]] || die "no object at R2:$BUCKET/$KEY after upload — the push did not land"
-[[ $REMOTE_MD5 == "$LOCAL_MD5" ]] || die "remote md5 $REMOTE_MD5 != local $LOCAL_MD5 at $KEY"
-log "verified remote copy: $KEY ($BYTES bytes, md5 matches)"
+  log "uploading to R2:$BUCKET/$KEY"
+  rclone copyto "$ARCHIVE" "R2:$BUCKET/$KEY" --s3-no-check-bucket 2>&1 | grep -v "Config file" || true
+
+  # The verification that matters: ask the REMOTE what it holds, and compare.
+  REMOTE_MD5="$(rclone hashsum md5 "R2:$BUCKET/$KEY" 2>/dev/null | awk 'NR==1{print $1}')"
+  [[ -n $REMOTE_MD5 ]] || die "no object at R2:$BUCKET/$KEY after upload — the push did not land"
+  [[ $REMOTE_MD5 == "$LOCAL_MD5" ]] || die "remote md5 $REMOTE_MD5 != local $LOCAL_MD5 at $KEY"
+  log "verified remote copy: $KEY ($BYTES bytes, md5 matches)"
+  rm -f "$ARCHIVE"
+}
+
+push_one "$SNAPSHOT"
+
+PARITY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/check-minute-bank-parity.sh"
+[[ -x $PARITY ]] || die "parity checker missing or not executable: $PARITY"
+ROOT="$(dirname "$SNAPSHOT")"
+
+# HEAL before checking. Each run used to push only the snapshot it placed, so
+# one failed upload (DNS, 2026-12-11T01:12Z) failed parity every day after
+# until a person re-pushed it by hand four days later. Any local snapshot the
+# remote lacks is pushed here; a failed heal still fails the job.
+HEAL="$(rclone lsf -R --files-only "R2:$BUCKET/$PREFIX/" --include '*.tar.zst' 2>/dev/null \
+  | bash "$PARITY" --missing "$ROOT")"
+for stamp in $HEAL; do
+  log "healing $stamp: a local snapshot with no off-box archive"
+  push_one "$ROOT/levelflow-minute-bank-snapshot-$stamp"
+done
 
 # Remote retention, mirroring the local rule including the protected stamp.
 # --files-only is load-bearing, not tidiness. `lsf -R` emits the year and month
@@ -141,8 +165,6 @@ fi
 # what puts it in front of a person: ops/agent-exit-status.sh reads the
 # launchd exit code, so drift now reads as a failing job rather than as a
 # backup that quietly stopped agreeing with itself.
-PARITY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/check-minute-bank-parity.sh"
-[[ -x $PARITY ]] || die "parity checker missing or not executable: $PARITY"
 rclone lsf -R --files-only "R2:$BUCKET/$PREFIX/" --include '*.tar.zst' 2>/dev/null \
   | bash "$PARITY" "$(dirname "$SNAPSHOT")"
 
