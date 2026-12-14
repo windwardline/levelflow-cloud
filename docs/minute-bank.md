@@ -371,6 +371,12 @@ handed straight to a backfill. An empty snapshot root fails rather than passing:
 checker that reports success over zero comparisons is the silent failure it was added
 to catch.
 
+Before that check, the push heals. `check-minute-bank-parity.sh --missing` lists every
+local stamp the remote lacks, and the push archives, uploads and verifies each one.
+Until 2026-12-14 each run pushed only the snapshot it placed: a DNS failure at
+2026-12-11T01:12Z cost that day's upload, and parity failed the job every day after
+until the archive was pushed by hand. A failed heal still fails the job.
+
 The invariant is one-directional. Local keeps one daily plus `20260823` and remote
 keeps 60, so `local ⊆ remote` is the designed steady state — remote archives with no
 local snapshot are the depth the off-box copy exists to buy, and asserting set equality

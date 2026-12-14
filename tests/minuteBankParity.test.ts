@@ -118,12 +118,64 @@ describe("local/off-box parity", () => {
   });
 });
 
+function missing(root: string, remote: string) {
+  try {
+    const out = execFileSync("bash", [SCRIPT, "--missing", root], { encoding: "utf8", input: remote });
+    return { code: 0, out };
+  } catch (error) {
+    const shell = error as { status?: number; stdout?: string; stderr?: string };
+    return { code: shell.status ?? -1, out: `${shell.stdout ?? ""}${shell.stderr ?? ""}` };
+  }
+}
+
+describe("--missing names the stamps a push must heal", () => {
+  // 2026-12-11T01:12Z: a DNS failure stopped that day's upload. Every later
+  // run pushed only its own snapshot, so parity named 20261211 and failed the
+  // job daily for four days. The push heals from this list before it checks.
+  it("prints each local stamp with no archive, one per line, and exits 0", () => {
+    const root = rootWith(["20261211", "20261212", "20261213"]);
+    const { code, out } = missing(root, listing(["20261212"]));
+    assert.equal(code, 0);
+    assert.equal(out, "20261211\n20261213\n");
+  });
+
+  it("prints nothing when every local snapshot is archived", () => {
+    const root = rootWith(["20261212"]);
+    const { code, out } = missing(root, listing(["20261212", "20260823"]));
+    assert.equal(code, 0);
+    assert.equal(out, "");
+  });
+
+  it("skips an interrupted copy, so it never heals a phantom stamp", () => {
+    const root = rootWith(["20261212"], ["levelflow-minute-bank-snapshot-20261213.partial"]);
+    assert.equal(missing(root, listing(["20261212"])).out, "");
+  });
+
+  it("refuses a missing root rather than reporting nothing to heal", () => {
+    const { code } = missing(join(scratchDir("parity-"), "no-such-root"), listing([]));
+    assert.equal(code, 1);
+  });
+});
+
 describe("the off-box push runs the parity check", () => {
   const PUSH = readFileSync("scripts/ops/push-minute-bank-offbox.sh", "utf8");
 
+  it("heals every unarchived local snapshot before it prunes or checks parity", () => {
+    const heal = PUSH.indexOf('bash "$PARITY" --missing');
+    const prune = PUSH.indexOf("pruning remote");
+    const parity = PUSH.indexOf('bash "$PARITY" "$(dirname');
+    assert.ok(heal > 0, "the push should ask the checker which stamps lack an archive");
+    assert.ok(heal < prune && heal < parity, "healing must come before the prune and the parity check");
+    // The heal must not be optional: a failed backfill fails the job.
+    assert.doesNotMatch(PUSH, /--missing[^\n]*\|\|\s*true/);
+    assert.match(PUSH, /push_one "\$ROOT\/levelflow-minute-bank-snapshot-\$stamp"/);
+  });
+
   it("checks parity AFTER the prune, or it would compare against a stale listing", () => {
     const prune = PUSH.indexOf("pruning remote");
-    const parity = PUSH.indexOf("check-minute-bank-parity.sh");
+    // The invocation, not the PARITY= definition, which sits above the heal.
+    const parity = PUSH.indexOf('bash "$PARITY" "$(dirname');
+    assert.ok(parity > 0, "the parity invocation should still be there");
     assert.ok(prune > 0, "the prune should still be there");
     assert.ok(parity > prune, "parity must be checked after the prune, not before");
   });

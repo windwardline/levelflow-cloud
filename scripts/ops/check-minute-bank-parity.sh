@@ -23,7 +23,16 @@
 # spent the week removing.
 set -euo pipefail
 
-ROOT="${1:?usage: check-minute-bank-parity.sh <snapshot-root>   (remote listing on stdin)}"
+# --missing prints the unarchived stamps, one per line, and exits 0: the list
+# the push heals from before it checks. A transient upload failure on
+# 2026-12-11 otherwise failed parity every day after, because each run pushed
+# only its own snapshot and nothing went back for the one that missed.
+LIST_MISSING=0
+if [ "${1:-}" = "--missing" ]; then
+  LIST_MISSING=1
+  shift
+fi
+ROOT="${1:?usage: check-minute-bank-parity.sh [--missing] <snapshot-root>   (remote listing on stdin)}"
 
 log() { echo "$(date -u +%FT%TZ) parity: $*"; }
 
@@ -69,6 +78,11 @@ while IFS= read -r stamp; do
 done <<EOF
 $LOCAL
 EOF
+
+if [ "$LIST_MISSING" -eq 1 ]; then
+  for stamp in $MISSING; do echo "$stamp"; done
+  exit 0
+fi
 
 # NAMED, never counted. A tally cannot be acted on; the stamps can be handed
 # straight to a backfill.
