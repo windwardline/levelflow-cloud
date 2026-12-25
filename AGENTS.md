@@ -69,7 +69,7 @@ carries — `# v7.0.1`, never a floating major such as `# v7`.
 An advisory Claude review runs through `claude-review.yml` on eligible same-repo PR
 events when `github.event.pull_request.user.login` — the PR author, stable across
 manual reruns — is not `dependabot[bot]` and `github.base_ref` equals
-`github.event.repository.default_branch`. Its `Review finished` job always reports and is a required check, so a merge waits for the review to end; read the review before arming auto-merge. The caller deliberately uses the fleet
+`github.event.repository.default_branch`. Its findings are advisory. Only its `Review finished` job is required: that job always reports, so a merge waits for the review to end, and the author reads it before arming auto-merge. Dependabot pull requests skip the review and pass. The caller deliberately uses the fleet
 reusable at `@main`, so one merge updates every repo. Fork events and runs without
 `CLAUDE_CODE_OAUTH_TOKEN` skip by security design. Reviews bill the owner's Claude
 subscription, not Console credits.
