@@ -23,8 +23,8 @@ export function storedCorpusPath(path: string): string {
   return !existsSync(path) && existsSync(path + SUFFIX) ? path + SUFFIX : path;
 }
 
-function damaged(stored: string, reason: string): Error {
-  return new Error(`${stored}: could not be decompressed (${reason}) — a damaged archive is refused, not read short`);
+function refusal(stored: string, reason: string): Error {
+  return new Error(`${stored}: could not be decompressed (${reason}) — the corpus is refused, not read short`);
 }
 
 /** The corpus's bytes as a stream. */
@@ -35,7 +35,7 @@ export function corpusStream(path: string): Readable {
     chunkSize: BLOCK_BYTES,
   });
   const destroy = decompress._destroy.bind(decompress);
-  decompress._destroy = (error, done) => destroy(error && damaged(stored, error.message), done);
+  decompress._destroy = (error, done) => destroy(error && refusal(stored, error.message), done);
   pipeline(createReadStream(stored), decompress, () => {});
   return decompress;
 }
@@ -116,11 +116,11 @@ export function openCorpusBytes(path: string): CorpusBytes {
         held = false;
       }
       if (Atomics.wait(control, 0, 0, BLOCK_TIMEOUT_MS) === "timed-out") {
-        throw damaged(stored, `no data for ${BLOCK_TIMEOUT_MS / 1000}s`);
+        throw refusal(stored, `no data for ${BLOCK_TIMEOUT_MS / 1000}s`);
       }
       const state = Atomics.load(control, 0);
       const bytes = block.subarray(0, control[1]);
-      if (state === FAILED) throw damaged(stored, bytes.toString());
+      if (state === FAILED) throw refusal(stored, bytes.toString());
       if (state === END) return null;
       held = true;
       return bytes;

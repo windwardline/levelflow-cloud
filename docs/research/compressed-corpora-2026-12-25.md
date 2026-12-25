@@ -35,6 +35,8 @@ Pass the plain name. `scripts/corpusBytes.ts` opens `<path>.jsonl`, or `<path>.j
 only that exists, for every reader: the manifested doors, `readLinesSync`, `linesOf`,
 `readRejectionLedger` and `sha256File`. Digests, row counts and the confirm seal apply to the
 uncompressed bytes. A damaged archive refuses. The manifest keeps its plain name.
+Store each corpus as one zstd frame, as `zstd` writes it: every archive here is one. A cut
+between two frames would decode cleanly, and `linesOf` checks no digest.
 `tests/compressedCorpus.test.ts` holds this. New emits are still written plain.
 
 ## Restore
