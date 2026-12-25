@@ -107,6 +107,18 @@ push_one() {
   LOCAL_MD5="$(md5 -q "$ARCHIVE")"
   log "archive $BYTES bytes, md5 $LOCAL_MD5"
 
+  # NOTHING IS SENT TWICE. The archive of an untouched snapshot rebuilds to the
+  # same bytes, so an equal md5 means R2 already holds this one. The md5 is
+  # compared, never the name: a second run in one day replaces the snapshot
+  # under the same key, and trusting the name would leave the earlier state
+  # off-box. A lookup that fails reads as absent, and the upload verifies.
+  REMOTE_MD5="$(rclone hashsum md5 "R2:$BUCKET/$KEY" 2>/dev/null | awk 'NR==1{print $1}' || true)"
+  if [[ $REMOTE_MD5 == "$LOCAL_MD5" ]]; then
+    log "already off-box: $KEY ($BYTES bytes, md5 matches); nothing uploaded"
+    rm -f "$ARCHIVE"
+    return 0
+  fi
+
   log "uploading to R2:$BUCKET/$KEY"
   rclone copyto "$ARCHIVE" "R2:$BUCKET/$KEY" --s3-no-check-bucket 2>&1 | grep -v "Config file" || true
 

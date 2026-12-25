@@ -972,17 +972,42 @@ describe("the listing is read strictly", () => {
 
 describe("the newest archive is recent, or the push has stopped", () => {
   for (const age of [4, 40]) {
-    it(`fails when the newest archive is ${age} days old, before downloading it`, () => {
-      const { sb, stamp, r } = onOneUtcDay(() => {
+    it(`fails when the newest archive is ${age} days old and the live bank has grown past it`, () => {
+      const { stamp, r } = onOneUtcDay(() => {
         const sb = sandbox();
         const stamp = stampFromToday(-age);
         archive(sb, stamp);
-        return { sb, stamp, r: run(sb) };
+        appendBank(sb, "EURUSD", [bar(`${sb.day} 09:35:00`, 1.1005)]);
+        return { stamp, r: run(sb) };
       });
       assertFails(r, new RegExp(`stamped ${stamp}, ${age} day\\(s\\) before today .*; the daily push has not advanced`));
-      assert.deepEqual(rcloneCalls(sb).map((call) => call.split(" ")[0]), ["lsf"], "nothing may be downloaded");
+      assert.match(r.stderr, /EURUSD\.jsonl/);
+    });
+
+    it(`passes when the newest archive is ${age} days old and holds the whole live bank`, () => {
+      // An unchanged bank is not archived twice, so its newest archive ages
+      // with nothing wrong. Age is a fault only when live bars are not in it.
+      const { stamp, r } = onOneUtcDay(() => {
+        const sb = sandbox();
+        const stamp = stampFromToday(-age);
+        archive(sb, stamp);
+        return { stamp, r: run(sb) };
+      });
+      const summary = summaryOf(r);
+      assert.equal(summary.object, `R2:${BUCKET}/${keyFor(stamp)}`);
+      assert.equal(summary.restored, summary.live);
     });
   }
+
+  it("fails when an old archive lacks a symbol the live bank has since added", () => {
+    const r = onOneUtcDay(() => {
+      const sb = sandbox();
+      archive(sb, stampFromToday(-4));
+      writeBank(sb, "GBPUSD", minutes(sb.day, 30, 2, 1.3));
+      return run(sb);
+    });
+    assertFails(r, /the daily push has not advanced[^]*GBPUSD/);
+  });
 
   for (const age of [0, 3]) {
     it(`passes when the newest archive is ${age} days old`, () => {
@@ -1015,6 +1040,7 @@ describe("the newest archive is recent, or the push has stopped", () => {
         [3, 4].map((age) => {
           const sb = sandbox();
           archive(sb, stampFromToday(-age));
+          appendBank(sb, "EURUSD", [bar(`${sb.day} 09:35:00`, 1.1005)]);
           return run(sb, { TZ: zone });
         }),
       );

@@ -11,7 +11,7 @@
 #
 # WHAT THIS DOES. It lists the archives under R2:$BUCKET/$PREFIX/, takes the
 # newest by name, refuses it if its stamp is more than three days before today
-# (UTC), downloads it into a scratch directory, tests the zstd stream, extracts
+# (UTC) and the live bank holds bars it lacks, downloads it into a scratch directory, tests the zstd stream, extracts
 # it and compares the restore with the live bank:
 #
 #   - the archive holds exactly one entry, the directory
@@ -81,7 +81,10 @@ INVOCATION="~/.local/bin/wl-secret cloudflare-r2-backup=R2_TOKEN -- bash scripts
 log() { echo "$(date -u +%FT%TZ) mb-restore-check: $*" >&2; }
 die() { log "FAIL $*"; exit 1; }
 
-# The daily push has stopped when its newest archive is older than this.
+# The daily push has stopped when its newest archive is older than this AND the
+# live bank holds bars the archive lacks. Age alone proves nothing: since
+# 2026-12-25 an unchanged bank is not archived again, so its newest archive
+# ages while still holding every bar. The live comparison below decides.
 MAX_AGE_DAYS=3
 # How far before its snapshot's stamp a symbol the archive lacks may start and
 # still be new. A symbol's first undated fetch reaches about three days back,
@@ -198,7 +201,7 @@ AGE=$(( $(day_number "${TODAY:0:4}" "${TODAY:4:2}" "${TODAY:6:2}") - STAMP_DAY )
 [[ $AGE -ge 0 ]] \
   || die "the newest archive, $NEWEST, is stamped $STAMP, later than today ($TODAY UTC); a mis-stamped archive sorts newest and hides a push that has stopped"
 [[ $AGE -le $MAX_AGE_DAYS ]] \
-  || die "the newest archive, $NEWEST, is stamped $STAMP, $AGE day(s) before today ($TODAY UTC); the daily push has not advanced in more than $MAX_AGE_DAYS days"
+  || log "$NEWEST is $AGE day(s) old; it stands only if the live bank holds nothing it lacks"
 
 # --- the archive -------------------------------------------------------------
 rc=0
@@ -280,6 +283,8 @@ sidecar_bars() {
 }
 
 RESTORED_BARS=0
+# Live data files holding bytes the archive does not.
+UNARCHIVED=""
 while IFS= read -r -d '' rel; do
   rel="${rel#./}"
   restored="$SNAP/$rel"
@@ -306,6 +311,7 @@ while IFS= read -r -d '' rel; do
     continue
   fi
   live_size="$(wc -c <"$live" | tr -d ' ')" || die "could not read the live $rel"
+  if [[ $live_size -gt $size ]]; then UNARCHIVED="$UNARCHIVED $rel"; fi
   if [[ $live_size -lt $size ]]; then
     fail "$rel — the live file holds $live_size byte(s), fewer than the $size restored; the bank only appends"
   elif [[ $size -gt 0 ]] && ! head -c "$size" "$live" | cmp -s "$restored" -; then
@@ -366,6 +372,9 @@ done <"$WORK/live.list"
 [[ -z $FAILURES ]] || die "$NEWEST does not restore the live bank:$FAILURES"
 [[ $RESTORED_BARS -gt 0 ]] \
   || die "$NEWEST restored $FILES data file(s) holding no bars; refusing to certify a restore that examined nothing"
+if [[ $AGE -gt $MAX_AGE_DAYS && -n $UNARCHIVED$ADDED ]]; then
+  die "the newest archive, $NEWEST, is stamped $STAMP, $AGE day(s) before today ($TODAY UTC); the daily push has not advanced in more than $MAX_AGE_DAYS days, and the live bank holds bars it lacks:$UNARCHIVED$ADDED"
+fi
 [[ -z $ADDED ]] || log "live symbol(s) added since $STAMP, not in the archive:$ADDED"
 
 echo "$(date -u +%FT%TZ) mb-restore-check: restore proven: R2:$BUCKET/$PREFIX/$NEWEST: $FILES data file(s), $RESTORED_BARS restored bar(s), $LIVE_BARS live bar(s)"

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -563,6 +564,54 @@ describe("the snapshots live under ~/.local/share and one daily is kept", () => 
     assert.equal(code, 0, out);
     const today = placedStamp(snapRoot, seeded);
     assert.match(out, new RegExp(`keeping \\S+-${today} \\(placed and pushed by this run\\)`));
+  });
+
+  /** Copy the live bank into the root as an earlier run's snapshot. */
+  function snapshotOf(bank: string, snapRoot: string, stamp: string) {
+    cpSync(bank, join(snapRoot, `levelflow-minute-bank-snapshot-${stamp}`), { recursive: true });
+  }
+
+  it("places no new snapshot when the bank is unchanged, and still hands the push the one it has", () => {
+    // Collection stopped 2026-10-13 and this job went on copying the same bars
+    // under a new date: 54 identical archives in R2 by 2026-12-25.
+    const { bank, calls, home, snapRoot } = sandboxHome();
+    seed(snapRoot, ["20260823"]);
+    snapshotOf(bank, snapRoot, "20260901");
+    const { code, out } = runAtDefault(bank, home);
+    assert.equal(code, 0, out);
+    assert.deepEqual(snapshots(snapRoot), [
+      "levelflow-minute-bank-snapshot-20260823",
+      "levelflow-minute-bank-snapshot-20260901",
+    ]);
+    assert.match(out, /bank unchanged since \S+-20260901/);
+    assert.doesNotMatch(out, /verified and placed/);
+    // The push still runs, so an archive missing off-box is still found.
+    assert.match(readFileSync(calls, "utf8"), /push-minute-bank-offbox\.sh \S+-20260901\n$/);
+  });
+
+  it("places a new snapshot when one bar or one sidecar changed", () => {
+    for (const name of ["EURUSD.jsonl", "EURUSD.state.json"]) {
+      const { bank, home, snapRoot } = sandboxHome();
+      mkdirSync(snapRoot, { recursive: true });
+      snapshotOf(bank, snapRoot, "20260901");
+      writeFileSync(join(bank, name), '{"bars":1}\n', { flag: "a" });
+      const { code, out } = runAtDefault(bank, home);
+      assert.equal(code, 0, out);
+      placedStamp(snapRoot, ["20260901"]);
+      assert.doesNotMatch(out, /bank unchanged/);
+    }
+  });
+
+  it("never reuses the protected corpus or a later-stamped directory as today's snapshot", () => {
+    // Both hold exactly the live bank, so only their names can rule them out.
+    for (const stamp of ["20260823", "29991231"]) {
+      const { bank, home, snapRoot } = sandboxHome();
+      mkdirSync(snapRoot, { recursive: true });
+      snapshotOf(bank, snapRoot, stamp);
+      const { code, out } = runAtDefault(bank, home);
+      assert.equal(code, 0, out);
+      placedStamp(snapRoot, [stamp]);
+    }
   });
 
   it("leaves a root that is parity-clean against a remote holding the protected archive", () => {
