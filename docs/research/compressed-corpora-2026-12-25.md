@@ -3,8 +3,9 @@
 The eight corpora the 2026-09-16 regrade reads are stored compressed, with the rejection
 logs of six. So are the 2026-09-02 `capture-all` corpus and the 2026-09-24
 `--ignore-low-edge` corpus, each with its log. The owner approved deleting the uncompressed
-files to free disk: 129.61 GB became 3.80 GB, before the four removals below. Only `r3/capture-all-classfolds-2026-09-24.jsonl`, the
-corpus later work reads, and its rejection log are still plain `.jsonl`.
+files to free disk: 129.61 GB became 3.80 GB, before the four removals below. `r3/capture-all-classfolds-2026-09-24.jsonl`,
+the corpus later work reads, and its rejection log followed later that day, once the scripts
+could read `.zst`.
 
 They sit where the originals did, with `.zst` added, on the owner's laptop only. They are
 gitignored and are not in R2. Each was restored and matched to its original by sha256
@@ -18,8 +19,8 @@ drop superseded or redundant copies:
 - `r3/capture-all-classfolds.jsonl.rejections.jsonl` and
   `r3/capture-all-classfolds-2026-09-14.jsonl.rejections.jsonl`. Both are byte-identical to
   `r3/capture-all-classfolds-2026-09-24.jsonl.rejections.jsonl` (sha256 `5c4270e78e0c…`).
-  `readRejectionLedger` looks for a log beside its corpus, so copy that file to the name
-  it asks for.
+  `readRejectionLedger` looks for a log beside its corpus, so copy that `.zst` to the name
+  it asks for, with `.zst` added.
 - `r3/gated.jsonl.rejections.jsonl` and `r3/gated-classfolds.jsonl.rejections.jsonl`. Their
   corpora were released on 2026-09-02, and no script reads a log without its corpus.
 
@@ -28,9 +29,17 @@ The rest stay. The regrade is designed and not built, and it reads eight of thes
 `r3/capture-all.jsonl` is the recorded input for per-market folds cut at read time. The
 `--ignore-low-edge` corpus is the current engine's only one of its kind.
 
+## Reading
+
+Pass the plain name. `scripts/corpusBytes.ts` opens `<path>.jsonl`, or `<path>.jsonl.zst` when
+only that exists, for every reader: the manifested doors, `readLinesSync`, `linesOf`,
+`readRejectionLedger` and `sha256File`. Digests, row counts and the confirm seal apply to the
+uncompressed bytes. A damaged archive refuses. The manifest keeps its plain name.
+`tests/compressedCorpus.test.ts` holds this. New emits are still written plain.
+
 ## Restore
 
-No script reads `.zst`. Unpack a corpus before using it:
+Only a tool outside `scripts/` needs a plain copy:
 
 ```bash
 zstd -d --long=27 docs/research/r4/stop-cap.jsonl.zst
@@ -49,6 +58,8 @@ Paths are under `docs/research/`.
 | File | Bytes | Compressed | sha256 of the uncompressed file |
 | --- | ---: | ---: | --- |
 | `r3/capture-all-classfolds-2026-09-14.jsonl` | 17,584,744,472 | 436,074,945 | `80ed741c0759cc436f2aa19b5e8d57975f65eb19a2ed04c489fbebb836670fbd` |
+| `r3/capture-all-classfolds-2026-09-24.jsonl` | 17,761,066,550 | 446,349,183 | `c66222eef192409e2268b9706642870fa25d01302d2c9c7ce9ad828b3fc61a57` |
+| `r3/capture-all-classfolds-2026-09-24.jsonl.rejections.jsonl` | 414,103,070 | 11,288,129 | `5c4270e78e0c36f1a9a562a1ad3295379b2b8afa44c941026e6f84053c353a3f` |
 | `r3/capture-all-classfolds.jsonl` | 16,709,806,104 | 400,591,071 | `23ee6b98504c3a9c1428aea5434a431fe15ef3e368dbed37fcdaf09c52c3712f` |
 | `r3/capture-all-ignore-low-edge-classfolds-2026-09-24.jsonl` | 19,853,140,899 | 496,366,250 | `0591a14e6fb967892abf80f96f152c0a6fdff63e5882103591b299871df5f06f` |
 | `r3/capture-all-ignore-low-edge-classfolds-2026-09-24.jsonl.rejections.jsonl` | 285,163,087 | 7,974,643 | `516f6853e34664b1ad13f78e88ef3d0023f0157bbb0da4855b5df0b522bb25da` |

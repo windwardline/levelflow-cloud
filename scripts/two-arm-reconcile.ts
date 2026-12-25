@@ -50,9 +50,9 @@
  *     --gated docs/research/r3/gated.jsonl \
  *     --capture-all docs/research/r3/capture-all.jsonl [--max-examples 20]
  */
-import { closeSync, openSync, readSync } from "node:fs";
 import { StringDecoder } from "node:string_decoder";
 import { fileURLToPath } from "node:url";
+import { openCorpusBytes } from "./corpusBytes.ts";
 import { flagReader, flagsOnly, OperatorInputError } from "./flagReader.ts";
 import {
   describeHeldOut,
@@ -69,22 +69,21 @@ const VALUE_FLAGS = new Set(["--capture-all", "--gated", "--max-examples"]);
 const BOOLEAN_FLAGS = new Set<string>([]);
 
 /**
- * Synchronous line iterator over a file of any size: 64 KB reads, lines
+ * Synchronous line iterator over a file of any size: read in blocks, lines
  * yielded as they complete, multi-byte characters carried across chunk edges
  * by a decoder rather than split by them. A generator rather than
  * `readLinesSync`'s callback, because two corpora have to advance in lockstep
  * and a callback can only walk one.
  */
 export function* linesOf(path: string): Generator<string, void, undefined> {
-  const fd = openSync(path, "r");
+  const source = openCorpusBytes(path);
   try {
-    const chunk = Buffer.alloc(65_536);
     const decoder = new StringDecoder("utf8");
     let carry = "";
     for (;;) {
-      const bytes = readSync(fd, chunk, 0, chunk.length, null);
-      if (bytes === 0) break;
-      carry += decoder.write(chunk.subarray(0, bytes));
+      const bytes = source.next();
+      if (bytes === null) break;
+      carry += decoder.write(bytes);
       let newlineIndex = carry.indexOf("\n");
       while (newlineIndex !== -1) {
         yield carry.slice(0, newlineIndex);
@@ -95,7 +94,7 @@ export function* linesOf(path: string): Generator<string, void, undefined> {
     carry += decoder.end();
     if (carry.trim()) yield carry;
   } finally {
-    closeSync(fd);
+    source.close();
   }
 }
 
