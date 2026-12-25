@@ -20,13 +20,14 @@
  * frozen BEFORE the read, so nothing decides on the fold after seeing it.
  */
 import { createHash } from "node:crypto";
-import { createReadStream, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { corpusStream } from "./corpusBytes.ts";
 
-/** Streaming sha256 of a file — the bytes, which no manifest hash binds. Shared by the gate and its consumers. */
+/** Streaming sha256 of a file — the bytes, which no manifest hash binds. Shared by the gate and its consumers. A corpus stored compressed hashes as its original. */
 export function sha256File(path: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const hash = createHash("sha256");
-    createReadStream(path)
+    corpusStream(path)
       .on("data", (chunk) => hash.update(chunk))
       .on("error", reject)
       .on("end", () => resolve(hash.digest("hex")));

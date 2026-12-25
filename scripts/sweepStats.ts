@@ -17,14 +17,7 @@
 //   an emit whose conditions were edited, or that never recorded them, is
 //   refused instead of averaged.
 
-import {
-  closeSync,
-  createReadStream,
-  existsSync,
-  openSync,
-  readFileSync,
-  readSync,
-} from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { createInterface } from "node:readline";
 import { StringDecoder } from "node:string_decoder";
@@ -35,6 +28,7 @@ import {
   hasKnownAssetType,
 } from "../supabase/functions/trade-analyzer/calibration.ts";
 import { ECON_CALENDAR_CLOCK } from "./clockWitness.ts";
+import { corpusStream, openCorpusBytes, storedCorpusPath } from "./corpusBytes.ts";
 import {
   type CrossSeriesDensity,
   type EmitDigest,
@@ -388,7 +382,7 @@ export async function assertManifestedCorpusStreaming(
   const manifest = verifyManifest(emitPath);
   const sealed = sealsConfirm(emitPath, options);
   let sealedRows = 0;
-  const input = createReadStream(emitPath);
+  const input = corpusStream(emitPath);
   // The emit's digest, recomputed over the bytes as they stream (cache-design
   // Q2): a mismatch throws before this function returns, so no reader that
   // reached its summary did so over bytes the manifest does not describe.
@@ -511,7 +505,7 @@ export function assertManifest(emitPath: string): SweepManifest {
 /**
  * Synchronous chunked line reader: the 2026-08-10 baseline emit is 1.2GB,
  * past Node's maximum string length — readFileSync-as-one-string can never
- * read a full-depth corpus. 64KB reads, lines split as they complete.
+ * read a full-depth corpus. Read in blocks, lines split as they complete.
  */
 export function readLinesSync(
   path: string,
@@ -519,9 +513,8 @@ export function readLinesSync(
   /** Every chunk of raw bytes as read, before decoding — for a door that digests the file it reads. */
   onChunk?: (bytes: Buffer) => void,
 ): void {
-  const fd = openSync(path, "r");
+  const source = openCorpusBytes(path);
   try {
-    const chunk = Buffer.alloc(65_536);
     // A StringDecoder carries a multi-byte character across chunk edges;
     // decoding each chunk on its own split one into replacement characters
     // at byte 65,535 while the streaming door read it whole (2026-09-02).
@@ -529,13 +522,13 @@ export function readLinesSync(
     let carry = "";
     let lineNumber = 0;
     for (;;) {
-      const bytes = readSync(fd, chunk, 0, chunk.length, null);
-      if (bytes === 0) {
+      const bytes = source.next();
+      if (bytes === null) {
         carry += decoder.end();
         break;
       }
-      if (onChunk) onChunk(chunk.subarray(0, bytes));
-      carry += decoder.write(chunk.subarray(0, bytes));
+      if (onChunk) onChunk(bytes);
+      carry += decoder.write(bytes);
       let newlineIndex = carry.indexOf("\n");
       while (newlineIndex !== -1) {
         lineNumber += 1;
@@ -548,7 +541,7 @@ export function readLinesSync(
       onLine(carry, lineNumber + 1);
     }
   } finally {
-    closeSync(fd);
+    source.close();
   }
 }
 
@@ -1210,7 +1203,7 @@ export function readRejectionLedger(
     return { rows: [], unverifiable: true };
   }
   const path = `${emitPath}.rejections.jsonl`;
-  if (!existsSync(path)) {
+  if (!existsSync(storedCorpusPath(path))) {
     throw new Error(
       `${emitPath}: the manifest records ${manifest.rejectionLedgerRows} ` +
         `rejection-ledger rows and ${path} does not exist — every ` +
