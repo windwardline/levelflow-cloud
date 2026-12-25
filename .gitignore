@@ -39,6 +39,9 @@ docs/research/r3/*.jsonl
 # *.stdout-redacted.txt beside them, which starvation-audit reads identically.
 docs/research/r4/*.jsonl
 docs/research/r4/*.jsonl.rejections.jsonl
+# Compressed corpora (docs/research/compressed-corpora-2026-12-25.md)
+docs/research/**/*.jsonl.zst
+docs/research/**/*.jsonl.zst.partial
 
 # The bank lock (scripts/ops/bank-lock.sh). A sibling of the bank rather than
 # a child, so it never lands inside a snapshot or an off-box archive.
