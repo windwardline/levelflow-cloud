@@ -520,13 +520,13 @@ describe("a permanent archive is proven by restoring it", () => {
     // printed — and a failed `rm` has to reach its own named report rather than
     // tripping errexit inside the trap and exiting on a bare status.
     const sb = sandbox();
-    const real = which("rm");
-    assert.ok(real);
     writeFileSync(
       join(sb.bin, "rm"),
       // The run's own directory only: the local restore inside it is removed
-      // mid-run, before the upload, and that removal must still work.
-      `#!/bin/bash\nfor a in "$@"; do case "$a" in '${sb.staging}'/push.*/*) ;; '${sb.staging}'/push.*) echo "rm: stub refuses" >&2; exit 1 ;; esac; done\nexec '${real}' "$@"\n`,
+      // mid-run, before the upload, and that removal must still work. The stub
+      // leaves PATH before handing on: `rm` may itself be a wrapper that runs the
+      // next `rm` on PATH, as Claude Code's guard does, and would find the stub.
+      `#!/bin/bash\nfor a in "$@"; do case "$a" in '${sb.staging}'/push.*/*) ;; '${sb.staging}'/push.*) echo "rm: stub refuses" >&2; exit 1 ;; esac; done\nPATH='${toolsDir()}'\nexec rm "$@"\n`,
       { mode: 0o755 },
     );
     const r = run(sb);
