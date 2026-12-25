@@ -1,8 +1,10 @@
-# Compressed regrade corpora (2026-12-25)
+# Compressed research corpora (2026-12-25)
 
 The eight corpora the 2026-09-16 regrade reads, and their rejection logs, are stored
-compressed. The owner approved deleting the uncompressed files to free disk: 90.99 GB
-became 2.85 GB. Every other corpus is still plain `.jsonl`.
+compressed. So are the 2026-09-02 `capture-all` corpus and its rejection log, and the
+rejection logs of the two released `gated` corpora. The owner approved deleting the
+uncompressed files to free disk: 109.47 GB became 3.30 GB. The two 2026-09-24 corpora are
+still plain `.jsonl`.
 
 They sit where the originals did, with `.zst` added, on the owner's laptop only. They are
 gitignored and are not in R2. Each was restored and matched to its original by sha256
@@ -32,6 +34,10 @@ Paths are under `docs/research/`.
 | `r3/capture-all-classfolds-2026-09-14.jsonl.rejections.jsonl` | 414,103,070 | 11,288,129 | `5c4270e78e0c36f1a9a562a1ad3295379b2b8afa44c941026e6f84053c353a3f` |
 | `r3/capture-all-classfolds.jsonl` | 16,709,806,104 | 400,591,071 | `23ee6b98504c3a9c1428aea5434a431fe15ef3e368dbed37fcdaf09c52c3712f` |
 | `r3/capture-all-classfolds.jsonl.rejections.jsonl` | 414,103,070 | 11,288,129 | `5c4270e78e0c36f1a9a562a1ad3295379b2b8afa44c941026e6f84053c353a3f` |
+| `r3/capture-all.jsonl` | 16,775,716,348 | 401,688,595 | `5ab22837cb163cee19132d1777f9eb4c6d94effc1963209dae9cc3feb97fa332` |
+| `r3/capture-all.jsonl.rejections.jsonl` | 412,318,160 | 11,209,194 | `02799a90aa8b5ef2380a425b64e2fc3d51828bd913b4e2470f67bfdbe92cf87e` |
+| `r3/gated-classfolds.jsonl.rejections.jsonl` | 643,634,372 | 17,293,405 | `7d0cc2a0b19ea0b10eefee10d1dc49b0b15d408485439dfe27929423189c455b` |
+| `r3/gated.jsonl.rejections.jsonl` | 643,834,036 | 17,250,684 | `d462cf65b6f4b0f569850dfc34939d982bb69fc88d5e10ab4a9bd1f80d03e0b3` |
 | `r4/class-default-gate-off.jsonl` | 7,202,590,811 | 338,132,104 | `1e005d551517b8d8527531d17b2014ce0a179f049c4605e59b797bfe5ac844c3` |
 | `r4/class-default-gate-off.jsonl.rejections.jsonl` | 169,178,249 | 4,783,019 | `3b1c45da7210bb927d282a1546e19ccbf2f07046938b3428039bc404d545bc99` |
 | `r4/class-default.jsonl` | 7,160,255,193 | 338,064,191 | `ec7493ca9c64b3c8c5210f062625362cdd15cc6fcb672484aa84023c340bafe9` |
