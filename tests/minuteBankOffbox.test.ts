@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { scratchDir } from "./support/scratchDir.ts";
 
@@ -14,8 +14,9 @@ import { scratchDir } from "./support/scratchDir.ts";
  * window. Local snapshots protect against a bad script; nothing protected
  * against losing the machine until 2026-09-01.
  *
- * NOTHING HERE TOUCHES R2. Every case below either reads the source or
- * exercises a REFUSAL path, which returns before any network call. A test that
+ * NOTHING HERE TOUCHES R2. Every case below reads the source, exercises a
+ * REFUSAL path, which returns before any network call, or runs the push with a
+ * stub rclone first on PATH whose bucket is a local directory. A test that
  * needed the real bucket to prove itself would be the very defect this file
  * was written after.
  */
@@ -152,6 +153,82 @@ describe("the remote layout is a contract, not a convenience", () => {
   it("keeps the protected naive-era archive out of the remote prune", () => {
     assert.match(SOURCE, /PROTECTED="20260823"/);
     assert.match(SOURCE, /protected: the naive-era corpus, owner decision/);
+  });
+});
+
+describe("an archive R2 already holds is not sent again", () => {
+  /** Run the real push against a stub rclone whose bucket is a directory. */
+  function push(remote: "absent" | "same" | "stale") {
+    const cacheRoot = join(homedir(), ".cache", "levelflow-tests");
+    mkdirSync(cacheRoot, { recursive: true });
+    const root = realpathSync(mkdtempSync(join(cacheRoot, "offbox-dedupe-")));
+    try {
+      const snapRoot = join(root, "snaps");
+      const snap = join(snapRoot, "levelflow-minute-bank-snapshot-20260901");
+      const bin = join(root, "bin");
+      const object = join(root, "r2/b/p/2026/09/minute-bank-20260901.tar.zst");
+      mkdirSync(snap, { recursive: true });
+      const tmp = join(root, "tmp");
+      mkdirSync(bin);
+      mkdirSync(tmp);
+      mkdirSync(dirname(object), { recursive: true });
+      writeFileSync(join(snap, "EURUSD.jsonl"), '{"date":"2026-08-01"}\n');
+      const uploads = join(root, "uploads");
+      writeFileSync(uploads, "");
+      writeFileSync(join(bin, "md5"), `#!/bin/sh\nnode -e 'process.stdout.write(require("crypto").createHash("md5").update(require("fs").readFileSync(process.argv[1])).digest("hex")+"\\n")' "$2"\n`, { mode: 0o755 });
+      writeFileSync(
+        join(bin, "rclone"),
+        `#!/bin/bash
+R='${root}/r2'
+case "$1" in
+  copyto) echo "$3" >> '${uploads}'; cp "$2" "$R/\${3#R2:}" ;;
+  hashsum) f="$R/\${3#R2:}"; [ -f "$f" ] || exit 3; echo "$(md5 -q "$f")  x" ;;
+  lsf) cd "$R/b/p" && find . -type f -name '*.tar.zst' | sed 's|^[.]/||' ;;
+  *) echo "stub rclone: unexpected $1" >&2; exit 99 ;;
+esac
+`,
+        { mode: 0o755 },
+      );
+      if (remote === "same") {
+        execFileSync("bash", ["-c", `set -o pipefail; tar -C '${snapRoot}' -cf - '${basename(snap)}' | zstd -q -19 -T0 -o '${object}'`]);
+      } else if (remote === "stale") {
+        writeFileSync(object, "an earlier state of the same day");
+      }
+      const r = spawnSync("bash", [SCRIPT, snap], {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          LEVELFLOW_R2_BUCKET: "b",
+          LEVELFLOW_R2_PREFIX: "p",
+          PATH: `${bin}:${process.env.PATH}`,
+          R2_TOKEN: "stub",
+          // Beside the snapshot, never above it, or the sandbox guard fires.
+          TMPDIR: tmp,
+        },
+      });
+      return { code: r.status, out: r.stdout + r.stderr, uploads: readFileSync(uploads, "utf8").split("\n").filter(Boolean).length };
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+
+  it("uploads when R2 has no such archive", () => {
+    const r = push("absent");
+    assert.equal(r.code, 0, r.out);
+    assert.equal(r.uploads, 1, r.out);
+  });
+
+  it("uploads nothing when R2's copy has the same md5", () => {
+    const r = push("same");
+    assert.equal(r.code, 0, r.out);
+    assert.equal(r.uploads, 0, r.out);
+    assert.match(r.out, /already off-box/);
+  });
+
+  it("replaces a same-day archive whose bytes differ, rather than trusting its name", () => {
+    const r = push("stale");
+    assert.equal(r.code, 0, r.out);
+    assert.equal(r.uploads, 1, r.out);
   });
 });
 

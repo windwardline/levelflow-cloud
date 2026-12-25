@@ -249,6 +249,13 @@ missing credential, a failed upload or a mismatched hash each exit non-zero, bec
 `ops/agent-exit-status.sh` reads the launchd exit code and a silent skip would render
 as a healthy backup.
 
+An unchanged bank is not copied again. When the newest snapshot equals the bank byte
+for byte, sidecars included, the job keeps it and places nothing. The push still runs on
+it, and uploads only when R2's md5 for that key differs or is absent. Before 2026-12-25
+the job copied the frozen bank every day, and 54 identical archives stood in R2. 55
+duplicates were deleted that day on the owner's ruling; the newest archive and every
+one with distinct content stayed.
+
 Snapshots live in `~/.local/share/levelflow-cloud/minute-bank-snapshots/`, created on
 first run. Until 2026-09-21 they were written straight into the home folder, and
 fifteen sat there when the owner asked what they were. `LEVELFLOW_BACKUP_ROOT`
@@ -398,8 +405,10 @@ downloads the newest archive by name into a scratch directory under `$TMPDIR`, r
 
 - the listing cannot be read, the bucket is missing, a key sits outside
   `<YYYY>/<MM>/minute-bank-<YYYYMMDD>.tar.zst`, or there is no archive;
-- the newest archive's stamp is more than three days before today (UTC), which means
-  the daily push has stopped, or is later than today, which would hide that;
+- the newest archive's stamp is more than three days before today (UTC) and the live
+  bank holds bars it lacks, which means the daily push has stopped, or the stamp is
+  later than today, which would hide that. An old archive holding every live bar
+  passes, because an unchanged bank is not archived again;
 - a member's name is absolute or carries a `..` segment, or a member is a link — read
   from the tar's own listing before anything is extracted, since GNU and BSD tar each
   sanitise some of this and not the same way;

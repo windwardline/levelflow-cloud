@@ -667,7 +667,8 @@ failures: the minute bank, and since 2026-11-05 the cache top-up, which last ran
 clean 2026-10-13 and has failed every run since on a 402 for `economic-calendar`,
 an endpoint Free does not serve. Reverse each with `launchctl enable` and `bootstrap`
 when a paid plan returns. The weekly minute-bank restore proof still passes,
-because the daily backup keeps pushing the frozen bank.
+because the newest archive holds every live bar. Until 2026-12-25 the daily backup
+re-pushed the frozen bank each day; an unchanged bank is now neither copied nor sent.
 
 ~~**THE CEILING IS 250 GB, NOT 150 — and usage stood at 259 on 2026-08-31
 (owner).**~~ *Superseded 2026-10-20: the account is on Free (above).* Ultimate plus a purchased 100 GB block. Every budget in the §21

@@ -142,19 +142,41 @@ elif [[ ! -d $DEST_ROOT ]]; then
   log "creating the snapshot root $DEST_ROOT"
   mkdir -p "$DEST_ROOT" || { log "FAIL cannot create the snapshot root $DEST_ROOT"; exit 1; }
 fi
-rm -rf "$TMP"
-cp -R "$BANK" "$TMP"
 
-read -r DST_FILES DST_BARS <<<"$(count_bank "$TMP")"
-if [ "$DST_FILES" != "$SRC_FILES" ] || [ "$DST_BARS" != "$SRC_BARS" ]; then
-  log "VERIFY FAILED: copied $DST_FILES/$DST_BARS against $SRC_FILES/$SRC_BARS — leaving the previous snapshot intact"
+# AN UNCHANGED BANK IS NOT COPIED AGAIN. Collection stopped on 2026-10-13, and
+# this job went on placing the same bars under a new date and pushing each one:
+# 54 identical archives stood in R2 by 2026-12-25. The newest snapshot is kept
+# instead when it equals the bank byte for byte, sidecars included, which is a
+# stronger check than the counts below. The push still runs on it, so an
+# archive missing off-box is still found and healed.
+#
+# Never the protected corpus, which is not a daily, and never a directory
+# stamped later than today, which a skewed clock or a hand copy leaves.
+LATEST=""
+for dir in "$DEST_ROOT"/levelflow-minute-bank-snapshot-*; do
+  [[ -d $dir ]] || continue
+  stamp="${dir##*-}"
+  [[ $stamp =~ ^[0-9]{8}$ && $stamp != 20260823 && ! $stamp > $STAMP ]] || continue
+  LATEST="$dir"
+done
+if [[ -n $LATEST ]] && diff -rq "$BANK" "$LATEST" >/dev/null 2>&1; then
+  DEST="$LATEST"
+  log "bank unchanged since $DEST; no new snapshot"
+else
   rm -rf "$TMP"
-  exit 1
-fi
+  cp -R "$BANK" "$TMP"
 
-rm -rf "$DEST"
-mv "$TMP" "$DEST"
-log "snapshot verified and placed: $DEST ($DST_FILES symbols, $DST_BARS bars)"
+  read -r DST_FILES DST_BARS <<<"$(count_bank "$TMP")"
+  if [ "$DST_FILES" != "$SRC_FILES" ] || [ "$DST_BARS" != "$SRC_BARS" ]; then
+    log "VERIFY FAILED: copied $DST_FILES/$DST_BARS against $SRC_FILES/$SRC_BARS — leaving the previous snapshot intact"
+    rm -rf "$TMP"
+    exit 1
+  fi
+
+  rm -rf "$DEST"
+  mv "$TMP" "$DEST"
+  log "snapshot verified and placed: $DEST ($DST_FILES symbols, $DST_BARS bars)"
+fi
 
 # RELEASED HERE, not at exit. Everything below works from $DEST, which is a
 # frozen copy — holding the lock through the archive and the upload would block
@@ -222,8 +244,8 @@ EXCESS=$(( TOTAL - KEEP ))
 if [ "$EXCESS" -gt 0 ]; then
   printf "%b" "$PRUNABLE" | sort | head -n "$EXCESS" | while IFS= read -r old; do
     [ -n "$old" ] || continue
-    # Never the snapshot this run just placed and pushed. Oldest-first keeps
-    # the newest NAME, and with one daily kept a directory stamped later than
+    # Never the snapshot this run just pushed, whether placed now or kept
+    # unchanged. Oldest-first keeps the newest NAME, and with one daily kept a directory stamped later than
     # today — a skewed clock, a hand copy — would make today's the one
     # deleted, leaving a snapshot nobody verified as the only local copy.
     if [ "$old" = "$DEST" ]; then
