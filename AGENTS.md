@@ -37,7 +37,7 @@ a change touches an Edge module, and say so when claiming it green.
 ## Gates — CI in order
 
 Every workflow this repository runs is named here by filename: `ci.yml`, `deploy.yml`,
-`security.yml`, `claude-review.yml`, `retry-infra-failures.yml`, and
+`security.yml`, `production-health.yml`, `claude-review.yml`, `retry-infra-failures.yml`, and
 `dependabot-auto-merge.yml`.
 
 `ci.yml` runs `npm ci`, then every `gate:` line in the fleet-gates block below, in
@@ -65,6 +65,12 @@ Secret scan check also carries the SHA-pinned fleet `verify-action-pins` action 
 step. Every third-party `uses:` in a GitHub Actions workflow is pinned to a full
 commit SHA with a trailing comment naming an immutable full tag that SHA actually
 carries — `# v7.0.1`, never a floating major such as `# v7`.
+
+`production-health.yml` runs `scripts/verify-production-health.mjs` every fifteen minutes and on
+`workflow_dispatch`: the page and its bundle, Supabase sign-in, an anonymous database read that must
+return no rows, and one answer from each of the four Edge Functions. It never sends a POST, so it
+spends no FMP budget; `tests/productionHealth.test.ts` holds it to that. A new Edge Function is added
+to its `checks`.
 
 An advisory Claude review runs through `claude-review.yml` on eligible same-repo PR
 events when `github.event.pull_request.user.login` — the PR author, stable across
