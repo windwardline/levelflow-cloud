@@ -52,6 +52,9 @@ test type error fails the production build too) and serves it at
 build runs independently of `deploy.yml`, so a frontend that depends on a new
 migration should land one push after the migration.
 
+`production-health.yml` asks production every fifteen minutes whether the page, sign-in,
+the database and all four Edge Functions answer. A failed run notifies the owner.
+
 A tab that was open when a deploy landed says so: the signed-in shell compares the
 bundle it is running against the one `/` now serves and offers a reload in the
 masthead. Every analyzer request also names its own bundle, which the analyzer
