@@ -66,8 +66,9 @@ step. Every third-party `uses:` in a GitHub Actions workflow is pinned to a full
 commit SHA with a trailing comment naming an immutable full tag that SHA actually
 carries — `# v7.0.1`, never a floating major such as `# v7`.
 
-`production-health.yml` runs `scripts/verify-production-health.mjs` every fifteen minutes and on
-`workflow_dispatch`: the page and its bundle, Supabase sign-in, an anonymous database read that must
+`production-health.yml` runs `scripts/verify-production-health.mjs` every fifteen minutes, started
+through `workflow_dispatch` by the health timer in windwardline/ops (GitHub's own `schedule` runs hours
+late and is only a backstop): the page and its bundle, Supabase sign-in, an anonymous database read that must
 return no rows, and one answer from each of the four Edge Functions. It never sends a POST, so it
 spends no FMP budget; `tests/productionHealth.test.ts` holds it to that. A new Edge Function is added
 to its `checks`.

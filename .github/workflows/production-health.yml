@@ -1,6 +1,8 @@
 name: Production health
 
-# Asks production whether it is up, four times an hour. A failed run notifies the
+# Asks production whether it is up, every fifteen minutes. The health timer in
+# windwardline/ops starts it; GitHub's own schedule runs hours late and is the
+# backstop. A failed run notifies the
 # owner, and the daily fleet check reports a red one. It reads only what an
 # anonymous visitor can and spends no market-data budget.
 on:
