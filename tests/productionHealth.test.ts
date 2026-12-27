@@ -109,3 +109,9 @@ test("the workflow runs it every fifteen minutes", () => {
   assert.match(workflow, /cron: "7,22,37,52 \* \* \* \*"/);
   assert.match(workflow, /run: node scripts\/verify-production-health\.mjs/);
 });
+
+test("a run GitHub's own outage killed is retried, not reported as production", () => {
+  const name = readFileSync(".github/workflows/production-health.yml", "utf8").match(/^name: (.+)$/m)?.[1];
+  const retried = readFileSync(".github/workflows/retry-infra-failures.yml", "utf8").match(/workflows: \[(.+)\]/)?.[1];
+  assert.ok(name && retried?.split(", ").includes(name));
+});

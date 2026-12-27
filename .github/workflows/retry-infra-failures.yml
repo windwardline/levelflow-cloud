@@ -21,7 +21,7 @@ name: Retry infra failures
 
 on:
   workflow_run:
-    workflows: [CI, Security analysis, Deploy Levelflow Cloud]
+    workflows: [CI, Security analysis, Deploy Levelflow Cloud, Production health]
     types: [completed]
 
 permissions:
