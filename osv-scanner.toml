@@ -8,3 +8,8 @@
 #
 # picomatch (GHSA-fc5q-39xc-vjpf) was accepted here on 2026-11-17 and
 # removed on 2026-12-03, because OSV withdrew the advisory on 2026-11-18.
+
+[[IgnoredVulns]]
+id = "GHSA-p9q2-3w37-w9wr"
+ignoreUntil = 2027-01-02
+reason = "minimatch 11.0.25 fixes it, but was published 2026-12-25T21:29Z and the fleet's 7-day soak holds it until 2027-01-01T21:29Z; every older 11.x is affected. devDependency only (eslint, @eslint/config-array and @typescript-eslint/typescript-estree), so it reads this repository's own lint globs and none of it ships in the production build. Medium severity (CVSS 5.9). Expires 2027-01-02, after the soak clears, so the fleet OSV sweeper's run that day opens the lockfile PR."
