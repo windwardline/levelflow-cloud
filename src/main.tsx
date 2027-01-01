@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { rememberRunningBundle } from "./lib/deployedVersion";
+import { clearSignInRef } from "./lib/signInRef";
 import "./styles/index.css";
 
 // The running bundle's own identity, taken where it is true: `import.meta.url` in
@@ -11,6 +12,7 @@ import "./styles/index.css";
 // the Desk's own mount effects can have an analyzer request in flight within a
 // frame of it and every request carries this stamp.
 rememberRunningBundle(import.meta.url);
+clearSignInRef();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
