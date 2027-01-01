@@ -1,6 +1,5 @@
 import { describeAuthEmailError } from "./authErrors";
 import { sentMessage } from "./signInDraft";
-import { newSignInRef, returnAddress } from "./signInRef";
 
 /**
  * The magic-link send, as a function that can be executed by a test.
@@ -62,7 +61,7 @@ export async function requestMagicLink(
   const email = normalizeSignInEmail(rawEmail);
   const { error } = await sender.auth.signInWithOtp({
     email,
-    options: { emailRedirectTo: returnAddress(appUrl, newSignInRef()) },
+    options: { emailRedirectTo: appUrl },
   });
 
   if (error) {
