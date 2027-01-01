@@ -15,11 +15,6 @@
 set -euo pipefail
 
 PROJECT_REF="usrtpoftuvhpmyhlhqlg"
-# The subject ends in the reference src/lib/signInRef.ts puts on the return address,
-# so Gmail keeps each email apart and the button shows. An address of any other
-# length gets the plain subject. Never use the token or its hash here: the hash
-# covers the address and a six-digit code, so a few characters give the code away.
-export SUBJECT='Your Levelflow sign-in link{{ if eq (len .RedirectTo) 44 }} ({{ slice .RedirectTo 40 }}){{ end }}'
 API="https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth"
 
 export SUPABASE_ACCESS_TOKEN="${SUPABASE_ACCESS_TOKEN:-$(security find-generic-password -a peacock -s supabase-access-token -w 2>/dev/null || true)}"
@@ -77,7 +72,7 @@ print(json.dumps({
   "smtp_admin_email": "login@windwardline.com",
   "smtp_sender_name": "Levelflow",
   "smtp_max_frequency": 60,
-  "mailer_subjects_magic_link": os.environ["SUBJECT"],
+  "mailer_subjects_magic_link": "Your Levelflow sign-in link",
   "mailer_templates_magic_link_content": template,
 }))
 PY
@@ -105,12 +100,12 @@ sleep 2
 verify() {
 curl -fsS "$API" -H @"$AUTH_FILE" \
   | python3 -c "
-import os, sys, json
+import sys, json
 c = json.load(sys.stdin)
 t = c.get('mailer_templates_magic_link_content') or ''
 ok = (
     c.get('smtp_sender_name') == 'Levelflow'
-    and c.get('mailer_subjects_magic_link') == os.environ['SUBJECT']
+    and c.get('mailer_subjects_magic_link') == 'Your Levelflow sign-in link'
     and c.get('smtp_host') == 'smtp.resend.com'
     and 'Sign in to Levelflow' in t
     and 'LevelFlow' not in t

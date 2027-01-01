@@ -74,20 +74,10 @@ describe("requesting a magic link", () => {
     );
   });
 
-  it("returns to the configured address, with a new reference on every link", async () => {
+  it("carries the redirect the caller configured", async () => {
     const { calls, sender } = recordingSender();
-    for (let i = 0; i < 20; i += 1) await requestMagicLink(sender, "a@b.com", APP_URL);
-    const returns = calls.map((call) => call.options?.emailRedirectTo ?? "");
-    for (const url of returns) {
-      assert.match(url, /^https:\/\/levelflow\.windwardline\.com\/\?ref=[0-9a-f]{4}$/);
-    }
-    assert.ok(new Set(returns).size > 10);
-  });
-
-  it("carries a development address unchanged", async () => {
-    const { calls, sender } = recordingSender();
-    await requestMagicLink(sender, "a@b.com", "http://localhost:5173");
-    assert.equal(calls[0].options?.emailRedirectTo, "http://localhost:5173");
+    await requestMagicLink(sender, "a@b.com", APP_URL);
+    assert.equal(calls[0].options?.emailRedirectTo, APP_URL);
   });
 
   it("maps a rate limit to the retryable sentence", async () => {
