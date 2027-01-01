@@ -6,15 +6,18 @@ export type DonationLink = {
   url: string;
 };
 
-const viteEnv = import.meta.env ?? {};
 const browserOrigin = typeof window === "undefined"
   ? "http://localhost:5173"
   : window.location.origin;
-const legacyDonationUrl = cleanExternalUrl(viteEnv.VITE_DONATION_URL);
-const stripeDonationUrl = cleanExternalUrl(viteEnv.VITE_DONATION_STRIPE_URL);
+
+// Read each variable by name. Holding `import.meta.env` in a variable makes Vite
+// inline every VITE_* value the build machine has, Vercel's commit author included.
+// The `?.` is for tests, where tsx leaves `import.meta.env` undefined.
+const legacyDonationUrl = cleanExternalUrl(import.meta.env?.VITE_DONATION_URL);
+const stripeDonationUrl = cleanExternalUrl(import.meta.env?.VITE_DONATION_STRIPE_URL);
 
 export const appConfig = {
-  appUrl: viteEnv.VITE_APP_URL ?? browserOrigin,
+  appUrl: import.meta.env?.VITE_APP_URL ?? browserOrigin,
   donationLinks: [
     {
       description: stripeDonationUrl ? "Card, Link, Apple Pay, Cash App Pay, and other Stripe-supported methods." : "External contribution link.",
@@ -24,22 +27,22 @@ export const appConfig = {
     {
       description: "Venmo handle @windwardline.",
       label: "Venmo",
-      url: cleanExternalUrl(viteEnv.VITE_DONATION_VENMO_URL),
+      url: cleanExternalUrl(import.meta.env?.VITE_DONATION_VENMO_URL),
     },
     {
       description: "Cash App cashtag $windwardline.",
       label: "Cash App",
-      url: cleanExternalUrl(viteEnv.VITE_DONATION_CASHAPP_URL),
+      url: cleanExternalUrl(import.meta.env?.VITE_DONATION_CASHAPP_URL),
     },
     {
       description: "PayPal.Me contribution link.",
       label: "PayPal",
-      url: cleanExternalUrl(viteEnv.VITE_DONATION_PAYPAL_URL),
+      url: cleanExternalUrl(import.meta.env?.VITE_DONATION_PAYPAL_URL),
     },
   ].filter((link): link is DonationLink => Boolean(link.url)),
   donationUrl: legacyDonationUrl,
-  supabaseUrl: viteEnv.VITE_SUPABASE_URL,
-  supabasePublishableKey: viteEnv.VITE_SUPABASE_PUBLISHABLE_KEY,
+  supabaseUrl: import.meta.env?.VITE_SUPABASE_URL,
+  supabasePublishableKey: import.meta.env?.VITE_SUPABASE_PUBLISHABLE_KEY,
 };
 
 export const isSupabaseConfigured = Boolean(appConfig.supabaseUrl && appConfig.supabasePublishableKey);

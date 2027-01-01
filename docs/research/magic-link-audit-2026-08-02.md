@@ -23,7 +23,7 @@ changed was the field, on 2026-07-30.
 
 ## Evidence — the delivered HTML
 
-Pulled from Resend's sent-email log for `michaellynnpeacock@gmail.com`. Every row
+Pulled from Resend's sent-email log for the owner's inbox. Every row
 is the HTML as delivered, not as intended. Token query strings redacted.
 
 | Sent (UTC) | Sender name | Subject | `h2` | Button |
