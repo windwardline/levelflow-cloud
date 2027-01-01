@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
@@ -40,8 +40,30 @@ describe("each sign-in email gets a reference of its own", () => {
     assert.doesNotMatch(subject, /Token/);
   });
 
-  it("leaves the script valid shell", () => {
-    execFileSync("bash", ["-n", "scripts/ops/update-auth-brand.sh"]);
+  // The check after the change runs Python inside a quoted shell string. From
+  // 2026-08-02 the shell ate the quotes around one color, and a good change was
+  // reported as a mismatch. So run the real check on the real settings.
+  it("accepts the settings it sends, and refuses the old subject", () => {
+    const subject = /^export SUBJECT=.+$/m.exec(script)?.[0];
+    const payload = /<<'PY'\n([\s\S]*?)\nPY\n/.exec(script)?.[1];
+    const verify = /^verify\(\) \{[\s\S]*?^\}$/m.exec(script)?.[0];
+    assert.ok(subject && payload && verify);
+    const check = (change: string) => spawnSync("bash", ["-c", [
+      subject,
+      "sent=$(RESEND_KEY=x python3 -c \"$PAYLOAD\")",
+      change,
+      "curl() { printf '%s' \"$sent\"; }",
+      "API=x AUTH_FILE=x",
+      verify,
+      "verify",
+    ].join("\n")], { encoding: "utf8", env: { ...process.env, PAYLOAD: payload } });
+
+    const good = check("");
+    assert.equal(good.stdout.trim(), "VERIFIED", good.stderr);
+    assert.equal(good.status, 0);
+    const old = check("export SUBJECT='Your Levelflow sign-in link'");
+    assert.match(old.stdout, /MISMATCH/);
+    assert.equal(old.status, 1);
   });
 });
 
