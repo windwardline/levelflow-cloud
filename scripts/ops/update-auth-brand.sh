@@ -116,7 +116,7 @@ ok = (
     and 'LevelFlow' not in t
     and '#2244FF' in t
     and 'color-scheme:light' in t
-    and 'bgcolor="#2244FF"' in t
+    and 'bgcolor=\"#2244FF\"' in t
     and '#555555' in t
     and '#667' not in t
 )
