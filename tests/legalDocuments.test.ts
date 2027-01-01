@@ -6,6 +6,7 @@ import {
   LEGAL_SLUGS,
   legalDocument,
 } from "../src/lib/legalDocuments";
+import { SUPPORT_EMAIL, SUPPORT_MAILTO } from "../src/lib/support";
 
 // Spec §17o tier 2: "Risk disclaimer, Privacy and Terms are Levelflow's own
 // writing, so reading them is not leaving." Inside the app they open as a
@@ -51,7 +52,11 @@ function staticParagraphs(slug: string): string[] {
     0,
     `${slug}.html: a paragraph carries attributes the no-drift reader cannot see`,
   );
-  return [...section.matchAll(/<p>([\s\S]*?)<\/p>/g)].map((match) => match[1].trim());
+  // The one link the prose may carry reads as its address, which is what the module
+  // holds. Any other markup stays in the text and fails the comparison.
+  return [...section.matchAll(/<p>([\s\S]*?)<\/p>/g)].map((match) =>
+    match[1].trim().replace(`<a href="${SUPPORT_MAILTO}">${SUPPORT_EMAIL}</a>`, SUPPORT_EMAIL)
+  );
 }
 
 describe("§17o tier 2 — the surface and the published file are one document", () => {
