@@ -177,7 +177,7 @@ describe("the support inbox is one export (M7)", () => {
         );
         assert.match(
           source,
-          new RegExp(`import \\{[^}]*${name}[^}]*\\} from "[^"]*lib/support";`),
+          new RegExp(`import \\{[^}]*${name}[^}]*\\} from "(?:[^"]*lib|\\.)/support";`),
           `${file} uses ${name} without importing it`,
         );
       }

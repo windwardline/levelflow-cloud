@@ -1,5 +1,6 @@
 import { useIsMobileViewport } from "../../hooks/useMobileViewport";
 import { legalDocument, type LegalSlug } from "../../lib/legalDocuments";
+import { SUPPORT_EMAIL, SUPPORT_MAILTO } from "../../lib/support";
 import {
   MOBILE_FRAME,
   MOBILE_FRAME_PINNED,
@@ -9,6 +10,27 @@ import {
 type LegalDocumentPanelProps = {
   slug: LegalSlug;
 };
+
+// The prose is plain text, so the support address becomes a link here. The classes
+// are public/legal/legal.css's own anchor, so both presentations draw one link.
+function linkSupportAddress(paragraph: string) {
+  const at = paragraph.indexOf(SUPPORT_EMAIL);
+  if (at === -1) {
+    return paragraph;
+  }
+  return (
+    <>
+      {paragraph.slice(0, at)}
+      <a
+        className="font-medium text-accent underline decoration-2 underline-offset-4 hover:text-accent-pressed"
+        href={SUPPORT_MAILTO}
+      >
+        {SUPPORT_EMAIL}
+      </a>
+      {paragraph.slice(at + SUPPORT_EMAIL.length)}
+    </>
+  );
+}
 
 // Spec §17o tier 2: "Risk disclaimer, Privacy and Terms are Levelflow's own
 // writing, so reading them is not leaving." This is where they are read inside the
@@ -55,7 +77,7 @@ export function LegalDocumentPanel({ slug }: LegalDocumentPanelProps) {
   // column; 62ch is the line length inside it.
   const body = (
     <div className="grid max-w-[62ch] gap-3 text-sm leading-6 text-ink-muted sm:text-base sm:leading-7">
-      {doc.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+      {doc.paragraphs.map((paragraph) => <p key={paragraph}>{linkSupportAddress(paragraph)}</p>)}
     </div>
   );
 

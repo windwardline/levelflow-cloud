@@ -17,6 +17,11 @@
 // reader's browser.
 //
 // The prose below was lifted from the published files mechanically, not retyped.
+//
+// A paragraph is plain text. Where one names the support address, each
+// presentation links it: the surface in LegalDocumentPanel, the file in its markup.
+
+import { SUPPORT_EMAIL } from "./support";
 
 export type LegalSlug = "risk-disclaimer" | "privacy" | "terms";
 
@@ -60,7 +65,7 @@ const DOCUMENTS: Record<LegalSlug, LegalDocument> = {
       "Sign-in, database, and market-data services are handled through trusted service providers. Levelflow keeps market-data keys on the server and does not intentionally expose them in browser JavaScript.",
       "We use collected information to sign users in, keep each user's saved data separate, support market-review workflows, troubleshoot errors, track setup outcomes, and improve the product.",
       "Do not enter brokerage passwords, banking credentials, tax identifiers, government identifiers, or other sensitive personal data into Levelflow unless a specific secured workflow is added for that purpose.",
-      "To request deletion or correction of stored app data, contact Windward Line through the channel used to invite you to Levelflow.",
+      `To request deletion or correction of stored app data, email ${SUPPORT_EMAIL}.`,
     ],
   },
   "terms": {
